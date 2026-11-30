@@ -164,6 +164,8 @@ Iné druhy záložiek sa nepoužívajú.
 | Priorita | Urgentné (červená) · Normálne (okrová) · Nízka (zelená) |
 | Spolupráca | Osloviť (sivá) · Oslovení (okrová) · Potvrdení (zelená) · Odmietnutí (červená) |
 
+Štítok stavu v hlavičke grantu a podujatia je zároveň tlačidlo (od 2.1.11, `stChip`): pri myši dostane tenký obrys, klik otvorí pod ním plávajúcu ponuku (rovnaká ako „+ Nové“, `.newmenu.stmenu`) so všetkými stavmi s bodkou, aktuálny je ako vybraná položka; výber sa hneď uloží. Kto nesmie upravovať, vidí obyčajný štítok.
+
 V tesných zoznamoch stačí samotná **bodka stavu** (ako pri textoch podujatia), s popisom pri prechode myšou.
 
 **b) Rola / označenie / filter = `tg`.** Okrúhly štítok s farebným rámikom a jemne zafarbeným pozadím („Dobrovoľník“, „Partner“). Vypnutý filter je prerušovaný a sivý. Používa sa na roly kontaktov, filtre nad zoznamom a úlohy ľudí na podujatí.

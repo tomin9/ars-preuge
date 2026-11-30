@@ -21,6 +21,8 @@ const meId=()=>S.me&&S.me.id||null;
 const optL=(o,k)=>(OPT[o].find(x=>x[0]===k)||[k,k||""])[1];
 const optC=(o,k)=>(OPT[o].find(x=>x[0]===k)||[0,0,GRAY])[2];
 const chip=(o,k)=>k?`<span class="chip"><i style="background:${optC(o,k)}"></i>${esc(optL(o,k))}</span>`:"";
+/* štítok stavu v hlavičke grantu a podujatia: kto smie upravovať, klikne a vyberie nový stav (od 2.1.11, stMenu v 30-kostra.js) */
+const stChip=(o,e,r)=>S.readOnly||!accEditRec(e,r)?chip(o,r.status):`<button type="button" class="chip" data-stpick="${e}:${esc(r.id)}:${o}" aria-haspopup="menu" title="Zmeniť stav">${r.status?`<i style="background:${optC(o,r.status)}"></i>${esc(optL(o,r.status))}`:`<i style="background:var(--line)"></i>Nastaviť stav`}</button>`;
 const pcolor=id=>(get("projects",id)||{}).color||GRAY;
 const pdot=id=>{const p=get("projects",id);return p?`<span class="row" style="gap:6px;flex-wrap:nowrap"><i class="dot" style="background:${esc(p.color||GRAY)}"></i><span class="cut">${esc(p.name||"Bez názvu")}</span></span>`:"";};
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);

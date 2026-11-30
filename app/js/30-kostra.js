@@ -119,6 +119,9 @@ document.addEventListener("click",e=>{
   const t=e.target;
   const q=s=>t.closest(s);
   let el;
+  {const m=$("#newmenu");if(m&&m.dataset.for&&!q("#newmenu")&&!q("[data-stpick]"))closeNewMenu();}   /* ponuka stavov sa zatvorí pri kliknutí kamkoľvek inam (aj na tlačidlo, ktoré má vlastnú akciu) */
+  if((el=q("[data-stpick]"))){e.stopPropagation();const open=$("#newmenu");if(open&&open.dataset.for===el.dataset.stpick){closeNewMenu();return;}stMenu(el);return;}
+  if((el=q("[data-stset]"))){e.stopPropagation();const[k,id,v]=el.dataset.stset.split(":");closeNewMenu();const r=get(k,id);if(r&&r.status!==v)upd(k,id,{status:v});return;}
   if((el=q("[data-ck-toggle]"))){e.stopPropagation();toggleCheck(el.dataset.ckToggle,+el.dataset.i);return;}
   if((el=q("[data-lpaid]"))){e.stopPropagation();const l=get("ledger",el.dataset.lpaid);if(l)upd("ledger",l.id,{paid:l.paid===false});return;}
   if((el=q("[data-done]"))){e.stopPropagation();const tk=get("tasks",el.dataset.done);if(tk)upd("tasks",tk.id,{status:isDone(tk)?"tyzden":"hotove",doneAt:isDone(tk)?null:Date.now()});return;}
@@ -151,7 +154,19 @@ function newMenu(anchor){
   m.innerHTML=[["tasks","Úloha"],["events","Podujatie"],["ledger","Platba do denníka"],["grants","Grant"],["projects","Projekt"],["contacts","Kontakt"]].filter(([k])=>accEdit(k)).map(([k,l])=>`<button data-create="${k}">${l}</button>`).join("");
   document.body.appendChild(m);m.querySelector("button").focus();
 }
-function closeNewMenu(){const m=$("#newmenu");if(m)m.remove();}
+function closeNewMenu(){const m=$("#newmenu");if(m)m.remove();document.querySelectorAll('[data-stpick][aria-expanded="true"]').forEach(x=>x.removeAttribute("aria-expanded"));}
+/* ponuka stavov pod štítkom stavu (rovnaká plávajúca ponuka ako „+ Nové“); vybraný stav sa hneď uloží */
+function stMenu(anchor){
+  closeNewMenu();const[k,id,o]=anchor.dataset.stpick.split(":");const r=get(k,id);if(!r)return;
+  const m=document.createElement("div");m.className="newmenu stmenu";m.id="newmenu";m.dataset.for=anchor.dataset.stpick;m.setAttribute("role","menu");m.style.position="fixed";
+  m.innerHTML=(OPT[o]||[]).map(([v,l,c])=>`<button type="button" role="menuitemradio" aria-checked="${r.status===v}" data-stset="${k}:${esc(id)}:${v}"><i style="background:${c}"></i>${esc(l)}</button>`).join("");
+  document.body.appendChild(m);const a=anchor.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(a.right-w,innerWidth-w-8))+"px";m.style.top=(a.bottom+6+h>innerHeight-8&&a.top-6-h>8?a.top-6-h:a.bottom+6)+"px";
+  (m.querySelector('[aria-checked="true"]')||m.querySelector("button")).focus({preventScroll:true});
+  anchor.setAttribute("aria-expanded","true");
+  m.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.stopPropagation();closeNewMenu();anchor.focus();return;}if(ev.key!=="ArrowDown"&&ev.key!=="ArrowUp")return;ev.preventDefault();const b=[...m.querySelectorAll("button")],i=b.indexOf(document.activeElement);b[(i+(ev.key==="ArrowDown"?1:b.length-1))%b.length].focus();});
+}
+addEventListener("scroll",()=>{const m=$("#newmenu");if(m&&m.dataset.for)closeNewMenu();},true);
 
 /* drag & drop (boards) */
 function bindDnD(root){
