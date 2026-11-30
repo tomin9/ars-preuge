@@ -61,12 +61,18 @@
 .txmain textarea.gattl:focus{outline:none;box-shadow:0 1px 0 var(--accent)}
 /* časť žiadosti s viacerými blokmi (od 2.1.13): nadpis bloku, text, počet znakov; „+ Pridať blok“ */
 .gablk{border-bottom:1px solid var(--line)}
-.gabhead{display:flex;align-items:center;gap:8px;padding:16px 26px 0}
+.gabhead{display:flex;align-items:center;gap:8px;padding:12px 26px 0}
 .gabhead input.gabttl{all:unset;flex:1;min-width:0;font-weight:600;font-size:15px;line-height:1.4;color:var(--ink);padding:2px 0}
 .gabhead input.gabttl::placeholder{color:var(--muted);font-weight:500}
 .gabhead input.gabttl:focus{box-shadow:0 1px 0 var(--accent)}
-.txmain textarea.txbody.gabody{min-height:150px;padding:10px 26px 18px}
-.gablk .txfoot.gabfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 26px}
+.txmain textarea.txbody.gabody{min-height:0;padding:6px 26px 4px;resize:none;overflow:hidden}
+.gablk .txfoot.gabfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:2px 26px 10px;border-top:0;font-size:13px}
+.gablk .txfoot.gabfoot input{width:72px!important;padding:1px 6px!important;font-size:13px}
+/* od 2.1.17: pokyn je pod názvom časti v hlavičke (bez čiary), texty majú výšku podľa obsahu */
+.txmain textarea.gahint{all:unset;display:block;width:100%;box-sizing:border-box;margin-top:8px;font-size:13.5px;font-style:italic;line-height:1.45;color:var(--muted);white-space:pre-wrap;overflow-wrap:break-word;overflow:hidden}
+.txmain textarea.gahint::placeholder{color:var(--muted);opacity:.7}
+.txmain textarea.gahint:focus{box-shadow:0 1px 0 var(--accent)}
+.txmain textarea.txbody.gafit:not(.gabody){min-height:140px;resize:none;overflow:hidden}
 .gabadd{padding:14px 26px}
 .gamove{padding:10px 26px 0}
 @media (max-width:760px){.gabhead,.gabadd,.gamove{padding-left:16px;padding-right:16px}.txmain textarea.txbody.gabody,.gablk .txfoot.gabfoot{padding-left:16px;padding-right:16px}}
