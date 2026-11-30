@@ -59,6 +59,17 @@
 .txi small.neg{color:var(--bad)}
 .txmain textarea.gattl{all:unset;display:block;width:100%;box-sizing:border-box;font-size:28px;font-weight:600;line-height:1.2;color:var(--ink);margin-top:6px;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word}   /* názov časti žiadosti – dlhý sa zalomí */
 .txmain textarea.gattl:focus{outline:none;box-shadow:0 1px 0 var(--accent)}
+/* časť žiadosti s viacerými blokmi (od 2.1.13): nadpis bloku, text, počet znakov; „+ Pridať blok“ */
+.gablk{border-bottom:1px solid var(--line)}
+.gabhead{display:flex;align-items:center;gap:8px;padding:16px 26px 0}
+.gabhead input.gabttl{all:unset;flex:1;min-width:0;font-weight:600;font-size:15px;line-height:1.4;color:var(--ink);padding:2px 0}
+.gabhead input.gabttl::placeholder{color:var(--muted);font-weight:500}
+.gabhead input.gabttl:focus{box-shadow:0 1px 0 var(--accent)}
+.txmain textarea.txbody.gabody{min-height:150px;padding:10px 26px 18px}
+.gablk .txfoot.gabfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 26px}
+.gabadd{padding:14px 26px}
+.gamove{padding:10px 26px 0}
+@media (max-width:760px){.gabhead,.gabadd,.gamove{padding-left:16px;padding-right:16px}.txmain textarea.txbody.gabody,.gablk .txfoot.gabfoot{padding-left:16px;padding-right:16px}}
 .galist .txi b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}   /* zoznam častí: najviac 2 riadky */
 /* načítanie výzvy cez Claude */
 .modal.aivm{width:min(680px,100%);max-height:84vh;overflow:auto}

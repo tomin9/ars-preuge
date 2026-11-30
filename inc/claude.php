@@ -123,14 +123,21 @@ function arsp_claude_app_schema() {
         'hint'  => array('type' => 'string'),
         'limit' => array('anyOf' => array(array('type' => 'integer'), array('type' => 'null'))),
         'body'  => array('type' => 'string'),
-    ), 'required' => array('title', 'hint', 'limit', 'body'), 'additionalProperties' => false);
+        /* od 2.1.13: polia pod jedným nadpisom (riadky tabuľky, podotázky) ako bloky jednej časti */
+        'blocks' => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => array(
+            'title' => array('type' => 'string'),
+            'limit' => array('anyOf' => array(array('type' => 'integer'), array('type' => 'null'))),
+            'body'  => array('type' => 'string'),
+        ), 'required' => array('title', 'limit', 'body'), 'additionalProperties' => false)),
+    ), 'required' => array('title', 'hint', 'limit', 'body', 'blocks'), 'additionalProperties' => false);
     return array('type' => 'object', 'properties' => array('sections' => array('type' => 'array', 'items' => $sec)), 'required' => array('sections'), 'additionalProperties' => false);
 }
 
 function arsp_claude_app_system() {
     return "Pomáhaš občianskemu združeniu Ars Preuge (kultúra, Prievidza) písať grantové žiadosti. Dostaneš formulár žiadosti (vzor z grantového systému alebo vyplnenú žiadosť) a vypíšeš jeho časti, do ktorých žiadateľ píše vlastný text.\n"
         . "- Vypíš všetky polia, do ktorých žiadateľ píše text – dlhé (napr. Popis projektu, Ciele, Cieľové skupiny, Harmonogram, Propagácia, Udržateľnosť) aj krátke (napr. Názov projektu, Miesto realizácie). Vynechaj len identifikačné údaje žiadateľa (IČO, adresa, banka, štatutár), tabuľky rozpočtu, zaškrtávacie polia a prílohy.\n"
-        . "- Každé pole je jedna časť, v presne takom poradí, v akom idú vo formulári – nič nezlučuj, nerozdeľuj ani nepresúvaj. title: názov poľa presne podľa formulára (bez čísla, ak je len poradové).\n"
+        . "- Zachovaj štruktúru formulára: časť = nadpis alebo otázka formulára, v presne takom poradí, v akom idú vo formulári – nič nepresúvaj. title: názov presne podľa formulára (bez čísla, ak je len poradové).\n"
+        . "- Ak má nadpis pod sebou viac polí (napr. tabuľka, kde je každý riadok jedna skupina – veková kategória s počtom a opisom –, alebo viac podotázok pod jedným nadpisom), je to JEDNA časť a jej polia vypíš ako blocks v poradí formulára: title bloku = názov riadku alebo podotázky aj s krátkymi údajmi z riadku (napr. „deti do 6 rokov – 120 účastníkov“), body = text poľa podľa pravidiel nižšie, limit ako pri časti. Vtedy je body časti \"\" a limit null. Časť s jedným poľom má blocks [] a text v body.\n"
         . "- hint: čo má časť podľa formulára obsahovať (otázka alebo pokyn), stručne, po slovensky.\n"
         . "- limit: najväčší povolený počet znakov, ak ho formulár uvádza; inak null. Ak je limit v slovách alebo stranách, daj null a uveď ho v hint.\n"
         . "- body: celé znenie, ktoré je v poli už vyplnené (pri vyplnenej žiadosti) – doslova, slovo od slova, nič neskracuj, nezhŕňaj ani neopravuj a nevynechaj žiadnu vetu; zachovaj odseky a odrážky (každý odsek a odrážka na novom riadku). Pri prázdnom vzore \"\". Nič si nevymýšľaj.";

@@ -534,7 +534,11 @@ function arsp_mcp_call($name, $a) {
             $LB[] = $masked ? arsp_mcp_clean(array('polozka' => isset($l['name']) ? $l['name'] : '')) : arsp_mcp_clean(array('polozka' => isset($l['name']) ? $l['name'] : '', 'rozpocet_z_grantu' => $bud ?: '', 'zaplatene' => round($paid, 2), 'planovane' => round($plan, 2), 'zostava' => $bud ? round($bud - $paid - $plan, 2) : ''));
         }
         $ev = array(); foreach (arsp_mcp_list('events') as $e) if (in_array($g['id'], (array) (isset($e['grantIds']) ? $e['grantIds'] : array()), true)) $ev[] = arsp_mcp_event_out($e);
-        $app = array(); foreach ((array) (isset($g['appSections']) ? $g['appSections'] : array()) as $s) if (is_array($s)) $app[] = arsp_mcp_clean(array('cast' => isset($s['title']) ? $s['title'] : '', 'znakov' => function_exists('mb_strlen') ? mb_strlen((string) (isset($s['body']) ? $s['body'] : '')) : strlen((string) (isset($s['body']) ? $s['body'] : '')), 'limit' => isset($s['limit']) ? $s['limit'] : ''));
+        $app = array(); foreach ((array) (isset($g['appSections']) ? $g['appSections'] : array()) as $s) if (is_array($s)) {
+            $len = function ($t) { return function_exists('mb_strlen') ? mb_strlen((string) $t) : strlen((string) $t); };
+            $bl = array(); foreach ((isset($s['blocks']) && is_array($s['blocks']) ? $s['blocks'] : array()) as $b) if (is_array($b)) $bl[] = arsp_mcp_clean(array('blok' => isset($b['t']) ? $b['t'] : '', 'znakov' => $len(isset($b['body']) ? $b['body'] : ''), 'limit' => isset($b['limit']) ? $b['limit'] : ''));   /* od 2.1.13 */
+            $app[] = arsp_mcp_clean(array('cast' => isset($s['title']) ? $s['title'] : '', 'znakov' => $bl ? array_sum(array_map(function ($b) { return (int) $b['znakov']; }, $bl)) : $len(isset($s['body']) ? $s['body'] : ''), 'limit' => isset($s['limit']) ? $s['limit'] : '', 'bloky' => $bl));
+        }
         $tasks = array_filter(arsp_mcp_list('tasks'), function ($t) use ($g) { return (isset($t['grantId']) ? $t['grantId'] : '') === $g['id'] && !arsp_mcp_task_done($t); });
         /* záväzky zo zmluvy (od 2.1.12, záložka Zmluva): čo, do kedy, článok a stav úlohy, ak z neho vznikla */
         $KZ = array('termin' => 'Termíny', 'sprava' => 'Vyúčtovanie a správy', 'financie' => 'Financie a doklady', 'publicita' => 'Publicita a logo', 'zmeny' => 'Oznamovanie zmien', 'ine' => 'Ostatné');
