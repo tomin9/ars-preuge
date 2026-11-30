@@ -42,7 +42,7 @@ function grantContractTab(g){
       +(!DU.length?`<div class="empty">${ed?"Pretiahnite podpísanú zmluvu (PDF) aj dodatky na políčko „Načítať zmluvu“ vľavo – súbory sa uložia do záložky Dokumenty a Claude prepíše znenie po článkoch, vypíše, k čomu sme sa zaviazali, a z vybraných záväzkov pripraví úlohy. Záväzok môžete dopísať aj ručne vyššie."+(DOCS.length?" Zmluvu už máte v Dokumentoch – stačí kliknúť na „Načítať zmluvu“.":""):"Zatiaľ žiadne záväzky."}</div>`:"")+`</div>`;
   }else{
     const x=SEC.find(y=>"a:"+y.id===sel);
-    main=`<div class="panel txmain">${head(x.t||"Bez názvu",g.contractSrc?"Znenie zo zmluvy ("+esc(g.contractSrc)+")"+(g.contractAt?" – načítané "+fdate(new Date(g.contractAt).toISOString().slice(0,10)):"")+".":"",`<button type="button" class="tplus" data-gzcopy="${gid}|${esc(x.id)}" title="Kopírovať text" aria-label="Kopírovať text">${TXI.copy}</button>`)}<div class="gzbody">${esc(x.body||"")}</div></div>`;
+    main=`<div class="panel txmain">${head(x.t||"Bez názvu","",`<button type="button" class="tplus" data-gzcopy="${gid}|${esc(x.id)}" title="Kopírovať text" aria-label="Kopírovať text">${TXI.copy}</button>`)}<div class="gzbody">${esc(x.body||"")}</div></div>`;
   }
   return`<div class="txm"><div class="txlist galist">${list}</div><div style="min-width:0">${main}</div></div>`;
 }
