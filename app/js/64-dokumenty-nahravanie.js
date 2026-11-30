@@ -4,7 +4,7 @@
 document.addEventListener("change",ev=>{const sl=ev.target.closest&&ev.target.closest("[data-lline]");if(!sl)return;upd("ledger",sl.dataset.lline,{lineId:sl.value});});
 /* nahratie súborov k záznamu (pole docs, druh kind) – z tlačidla „Nahrať súbor“ aj pretiahnutím súboru z počítača */
 async function docAddFiles(en,id,kind,fs){if(!get(en,id)||!fs.length)return;const out=[];for(const f of fs){const d=await uploadDoc(f,{en,id,kind});if(d)out.push(Object.assign(d,{kind,at:Date.now()}));}
-  if(out.length){await upd(en,id,{docs:[...(get(en,id).docs||[]),...out]});if(DW&&DW.id===id)drawerRefresh(true);}}
+  if(out.length){await upd(en,id,{docs:[...(get(en,id).docs||[]),...out]});if(DW&&DW.id===id)drawerRefresh(true);}return out;}
 document.addEventListener("change",async ev=>{const inp=ev.target.closest&&ev.target.closest("[data-dfile]");if(!inp)return;const fs=[...(inp.files||[])];if(!fs.length)return;
   const[en,id,kind]=inp.dataset.dfile.split(":");inp.value="";await docAddFiles(en,id,kind,fs);});
 /* pretiahnutie súboru (napr. z Findera) na miesto s data-ddrop="druh:id:kind" – od 2.1.4 pri dokumentoch platby (Zmluva, Faktúra, Potvrdenie z banky).
@@ -18,7 +18,8 @@ document.addEventListener("change",async ev=>{const inp=ev.target.closest&&ev.ta
     const it=[...(ev.dataTransfer.items||[])].filter(i=>i.kind==="file"),dir=it.filter(i=>{const en=i.webkitGetAsEntry&&i.webkitGetAsEntry();return!!en&&en.isDirectory;});   /* priečinok sa nahrať nedá */
     const fs=it.length?it.filter(i=>!dir.includes(i)).map(i=>i.getAsFile()).filter(Boolean):[...(ev.dataTransfer.files||[])];
     if(dir.length)toast(fs.length?"Priečinok sa nedá nahrať – nahrali sa len súbory.":"Priečinok sa nedá nahrať. Pretiahnite súbory z neho.",5000);
-    const[en,id,kind]=z.dataset.ddrop.split(":");if(fs.length)await docAddFiles(en,id,kind,fs);});
+    const[en,id,kind]=z.dataset.ddrop.split(":");if(!fs.length)return;const out=await docAddFiles(en,id,kind,fs);
+    if(z.dataset.ddai&&typeof aiDropRead==="function")aiDropRead(z.dataset.ddai,id,out||[]);});   /* od 2.1.14: políčko „Načítať výzvu / žiadosť / zmluvu“ – po nahratí otvorí načítanie cez Claude */
   document.addEventListener("dragend",()=>unmark(null));})();
 document.addEventListener("click",async ev=>{
   const rm=ev.target.closest&&ev.target.closest("[data-docrm]");

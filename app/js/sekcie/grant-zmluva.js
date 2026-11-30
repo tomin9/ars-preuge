@@ -26,7 +26,7 @@ function grantContractTab(g){
   const list=it("doc",GZ_IC.doc,"Zmluva a dodatky",DOCS.length?DOCS.length+(DOCS.length===1?" dokument":DOCS.length<5?" dokumenty":" dokumentov"):"zatiaľ nenahraté")
     +it("zav",GZ_IC.duty,"Záväzky",DU.length?(open?gzCnt(open):"všetko splnené"):"zatiaľ nič")
     +(SEC.length?`<div class="gdsep"></div>${SEC.map(x=>it("a:"+x.id,GZ_IC.art,x.t||"Bez názvu","")).join("")}`:"")
-    +(ed?`<div class="gdsep"></div><button type="button" class="txi txadd" data-gzai="${gid}" title="Claude prečíta zmluvu a dodatky, prepíše ich znenie a vypíše záväzky">${gzSvg(GZ_IC.ai)}<span class="txt"><b>Načítať zmluvu</b></span></button>`:"");
+    +(ed?`<div class="gdsep"></div>${aiDropBox("zmluva",gid,"Načítať zmluvu","data-gzai")}`:"");
   const head=(t,sub,act)=>`<div class="txhead"><div style="min-width:0;flex:1"><div class="kick">Zmluva / ${esc(g.name||"Grant")}</div><div class="txtitle" style="font-size:28px;font-weight:600;line-height:1.2">${esc(t)}</div>${sub?`<p class="meta" style="margin:8px 0 0;white-space:normal">${sub}</p>`:""}</div>${act?`<div class="row" style="flex:none;gap:4px">${act}</div>`:""}</div>`;
   let main;
   if(sel==="doc"){
@@ -79,9 +79,9 @@ document.addEventListener("keydown",async ev=>{const t=ev.target;if(!t||ev.key!=
   await gzSaveDuties(t.dataset.gzadd,a=>[...a,{id:"z"+Date.now().toString(36),t:v,kind:"ine"}]);});
 
 /* ===== „Načítať zmluvu“ cez Claude: zmluva a dodatky (PDF z dokumentov, nahraté alebo odkaz) → kontrola → uloží sa len vybrané ===== */
-function gzOpen(gid){const g=get("grants",gid);if(!g)return;
+function gzOpen(gid,pre){const g=get("grants",gid);if(!g)return;
   aiSource(gid,{title:"Načítať zmluvu",intro:"Claude prečíta zmluvu (aj s dodatkami), prepíše jej znenie po článkoch, vypíše, k čomu sme sa zaviazali, a navrhne údaje grantu.",
-    urlLabel:"Odkaz na zmluvu (PDF alebo stránka, napr. Centrálny register zmlúv)",url:"",kind:"zmluva",multi:true,endpoint:"ai/zmluva",wait:"Claude číta zmluvu",
+    urlLabel:"Odkaz na zmluvu (PDF alebo stránka, napr. Centrálny register zmlúv)",url:"",kind:"zmluva",multi:true,pre,endpoint:"ai/zmluva",wait:"Claude číta zmluvu",
     ok:j=>Array.isArray(j.articles)||Array.isArray(j.duties),done:(j,src,url,box,close)=>gzReview(gid,j,src,box,close)});}
 const GZ_F=[["contractNo","Číslo zmluvy","t"],["approved","Schválená suma","n"],["spendFrom","Čerpanie od","d"],["realFrom","Realizácia od","d"],["realTo","Realizácia do","d"],
   ["settleDue","Termín vyúčtovania","d"],["cofinReq","Povinné spolufinancovanie","n"],["shiftPct","Povolený presun medzi položkami (%)","p"]];

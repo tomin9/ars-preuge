@@ -16,8 +16,8 @@ function aiSource(gid,o){
     <p class="small muted" style="margin:0 0 14px">${o.intro} Pred uložením ich skontrolujete. Trvá to zvyčajne do minúty.</p>
     <div class="dfld"><label for="aiv-url">${o.urlLabel}</label><input type="url" id="aiv-url" placeholder="https://…" value="${esc(o.url||"")}" style="width:100%"></div>
     <div class="dfld" style="margin-top:12px"><label for="aiv-file">alebo nahrajte PDF (napr. stiahnuté z grantového systému)</label><input type="file" id="aiv-file" accept="application/pdf,.pdf"></div>
-    ${pdfs.length&&o.multi?`<div class="dfld" style="margin-top:12px"><span class="small muted">PDF z dokumentov grantu (zmluva aj dodatky naraz)</span>${pdfs.map(([a,n,k])=>`<label class="aivpick"><input type="checkbox" data-aivdoc="${esc(a)}" ${k===o.kind?"checked":""}> ${esc(n)}</label>`).join("")}</div>`
-      :pdfs.length?`<div class="dfld" style="margin-top:12px"><label for="aiv-doc">alebo použite PDF z dokumentov grantu</label><select id="aiv-doc" style="width:100%"><option value="">—</option>${pdfs.map(([a,n])=>`<option value="${esc(a)}">${esc(n)}</option>`).join("")}</select></div>`:""}
+    ${pdfs.length&&o.multi?`<div class="dfld" style="margin-top:12px"><span class="small muted">PDF z dokumentov grantu (zmluva aj dodatky naraz)</span>${pdfs.map(([a,n,k])=>`<label class="aivpick"><input type="checkbox" data-aivdoc="${esc(a)}" ${(o.pre?o.pre.includes(a):k===o.kind)?"checked":""}> ${esc(n)}</label>`).join("")}</div>`
+      :pdfs.length?`<div class="dfld" style="margin-top:12px"><label for="aiv-doc">alebo použite PDF z dokumentov grantu</label><select id="aiv-doc" style="width:100%"><option value="">—</option>${pdfs.map(([a,n])=>`<option value="${esc(a)}"${o.pre&&o.pre[0]===a?" selected":""}>${esc(n)}</option>`).join("")}</select></div>`:""}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-a="0">Zrušiť</button><button class="btn pri" data-a="go">Načítať</button></div></div></div>`;
   const close=()=>{L.innerHTML="";};
   L.querySelector('[data-a="0"]').onclick=close;
@@ -44,13 +44,18 @@ function aiSource(gid,o){
     o.done(j,src,url,box,close);
   };
 }
+/* políčko „Načítať …“ na celú šírku zoznamu (od 2.1.14): klik otvorí okno, pretiahnuté PDF sa uloží do dokumentov grantu (data-ddrop) a okno sa otvorí s ním vybraným */
+const aiDropBox=(kind,gid,label,attr)=>`<button type="button" class="gnew aidrop" ${attr}="${gid}" data-ddrop="grants:${gid}:${kind}" data-ddai="${kind}" title="Claude prečíta PDF a pripraví údaje na kontrolu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><b>${label}</b><small>Pretiahnite sem PDF alebo kliknite</small></button>`;
+function aiDropRead(kind,gid,docs){const pdf=docs.filter(d=>d.asset&&/\.pdf$/i.test(d.name||"")).map(d=>d.asset);
+  if(!pdf.length){toast("Súbor je uložený v dokumentoch grantu. Claude vie načítať len PDF.",5000);return;}
+  if(kind==="vyzva")aivOpen(gid,pdf);else if(kind==="ziadost")gaiOpen(gid,pdf);else if(kind==="zmluva")gzOpen(gid);}   /* zmluva: vybrané všetky PDF zmluvy aj s pretiahnutým – znenie sa skladá zo zmluvy a dodatkov spolu */
 /* odhad ceny podľa modelu, ktorý odpovedal ($ za milión tokenov vstup / výstup); Haiku 5.5 má nad 100 000 tokenov vstupu vyššiu sadzbu */
 const AI_PRICE=(m,inp)=>/haiku-5-5/.test(m)?(inp>100000?[0.5,2.5]:[0.1,0.5]):/sonnet-5-5|sonnet-5\b/.test(m)?[2,10]:/opus-5-5/.test(m)?[4,20]:/haiku-4-5/.test(m)?[1,5]:[5,25];
 const aiCost=(u,m)=>{u=u||{};const i=+u.input_tokens||0,o=+u.output_tokens||0,[pi,po]=AI_PRICE(String(m||""),i),c=(i*pi+o*po)/1e6;
   return`Spotreba: ${i.toLocaleString("sk-SK")} + ${o.toLocaleString("sk-SK")} tokenov (približne ${c<0.001?"menej ako 0,001":c.toLocaleString("sk-SK",{maximumFractionDigits:3})} $).`;};
-function aivOpen(gid){const g=get("grants",gid);if(!g)return;
+function aivOpen(gid,pre){const g=get("grants",gid);if(!g)return;
   aiSource(gid,{title:"Načítať výzvu",intro:"Claude prečíta výzvu a navrhne údaje (termíny, sumy, kto môže žiadať, prílohy…).",urlLabel:"Odkaz na stránku alebo PDF výzvy",
-    url:g.callUrl&&/^https?:/.test(g.callUrl)?g.callUrl:"",kind:"vyzva",endpoint:"ai/vyzva",wait:"Claude číta výzvu",ok:j=>!!j.fields,done:(j,src,url,box,close)=>aivReview(gid,j,src,url,box,close)});}
+    url:g.callUrl&&/^https?:/.test(g.callUrl)?g.callUrl:"",kind:"vyzva",pre,endpoint:"ai/vyzva",wait:"Claude číta výzvu",ok:j=>!!j.fields,done:(j,src,url,box,close)=>aivReview(gid,j,src,url,box,close)});}
 function aivReview(gid,j,src,url,box,close){
   const g=get("grants",gid)||{},F=j.fields||{};
   if(url&&!F.callUrl&&!g.callUrl)F.callUrl=url;
@@ -85,7 +90,7 @@ function grantCallTab(g){
   const fresh=!GV_SEC.some(([f])=>String(g[f]||"").trim());  /* nový grant: len Údaje o výzve a Načítať výzvu, časti pribudnú po načítaní */
   const list=item("udaje",GV_IC,"Údaje o výzve","termíny, sumy, spolufinancovanie",filled)
     +(fresh?"":GV_SEC.map(([f,l,,i])=>{const n=String(g[f]||"").length;return item(f,TXI.ic[i],l,n?`${n.toLocaleString("sk-SK")} znakov`:"zatiaľ prázdne",n>0);}).join(""))
-    +`<div class="gdsep"></div><button type="button" class="txi txadd" data-aivyzva="${gid}" title="Claude prečíta výzvu (odkaz alebo PDF) a navrhne údaje">${svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}<span class="txt"><b>Načítať výzvu</b></span></button>`
+    +`<div class="gdsep"></div>${aiDropBox("vyzva",gid,"Načítať výzvu","data-aivyzva")}`
     +(fresh?"":`<button type="button" class="txi txadd" style="margin-top:0" data-callimp="${gid}" title="Vložiť údaje o výzve ručne (text od Claude)">${svg('<path d="M12 5v14M5 12h14"/>')}<span class="txt"><b>Vložiť ručne</b></span></button>`);
   const kick=`<div class="kick">Výzva / ${esc(g.name||"Grant")}</div>`;
   let main;
