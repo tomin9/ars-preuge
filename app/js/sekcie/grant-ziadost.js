@@ -32,7 +32,9 @@ function grantAppTab(g){
       ${C.map(c=>`<div class="cmt"><div class="h">${avatar(c.by)}<b>${esc(personName(c.by)||"Niekto")}</b><span>${rel(c.at)}</span>${c.by&&c.by===meId()?`<button class="x" style="margin-left:auto" data-gacdel="${esc(c.id)}" title="Zmazať komentár" aria-label="Zmazať komentár">×</button>`:""}</div><p>${esc(c.text)}</p></div>`).join("")}
       <textarea id="ga-cmt" placeholder="Napíšte komentár k tejto časti…" style="margin-top:8px;min-height:60px;width:100%"></textarea>
       <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm pri" data-gacsend="${k}">Pridať komentár</button></div></div>`;}
-  return`<div class="txm"><div class="txlist galist">${list}<div class="gdsep"></div><button type="button" class="txi txadd" data-aiziadost="${gid}" title="Claude prečíta formulár žiadosti (PDF alebo odkaz) a pripraví jeho časti">${GA_DL}<span class="txt"><b>Načítať žiadosť</b></span></button><button type="button" class="txi txadd" style="margin-top:0" data-gaadd="${gid}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="txt"><b>Pridať časť</b></span></button>${fu?`<a class="txi txadd" style="margin-top:0" href="${esc(fu)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="txt"><b>Žiadosť v grantovom systéme</b></span></a>`:""}</div><div>${main}</div></div>`;
+  const nOpen=T.filter(t=>!t.legacy&&gaSt(t)!=="hotove").length;   /* od 2.1.12: všetky časti naraz ako hotové */
+  const allDone=nOpen?`<button type="button" class="txi txadd" style="margin-top:0" data-gaall="${gid}" title="Označiť všetky časti žiadosti ako hotové"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span class="txt"><b>Všetko hotové</b><small>${nOpen===1?"1 časť nie je hotová":nOpen<5?nOpen+" časti nie sú hotové":nOpen+" častí nie je hotových"}</small></span></button>`:"";
+  return`<div class="txm"><div class="txlist galist">${list}<div class="gdsep"></div>${allDone}<button type="button" class="txi txadd"${allDone?' style="margin-top:0"':""} data-aiziadost="${gid}" title="Claude prečíta formulár žiadosti (PDF alebo odkaz) a pripraví jeho časti">${GA_DL}<span class="txt"><b>Načítať žiadosť</b></span></button><button type="button" class="txi txadd" style="margin-top:0" data-gaadd="${gid}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="txt"><b>Pridať časť</b></span></button>${fu?`<a class="txi txadd" style="margin-top:0" href="${esc(fu)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="txt"><b>Žiadosť v grantovom systéme</b></span></a>`:""}</div><div>${main}</div></div>`;
 }
 /* zápis jednej časti: doterajší text ide do g.text, ostatné do appSections (mení sa len daná časť) */
 function gaSave(gid,sid,patch){const g=get("grants",gid);if(!g)return;
@@ -49,6 +51,9 @@ document.addEventListener("change",ev=>{const x=ev.target.closest&&ev.target.clo
   let v=x.value;if(f==="limit")v=v===""?null:Math.max(0,Math.round(+v||0));if(f==="title")v=v.replace(/\s*\n\s*/g," ").trim()||"Bez názvu";gaSave(gid,sid,{[f]:v});});
 document.addEventListener("click",async ev=>{const t=ev.target;if(!t.closest)return;let el;
   if((el=t.closest("[data-gasel]"))){const[gid,sid]=el.dataset.gasel.split("|");S._gasel[gid]=sid;render();return;}
+  if((el=t.closest("[data-gaall]"))){const g=get("grants",el.dataset.gaall);if(!g)return;const n=(g.appSections||[]).filter(x=>gaSt(x)!=="hotove").length;if(!n)return;
+    if(!await ask(`Označiť ${n===1?"1 časť":n<5?n+" časti":n+" častí"} žiadosti ako hotové?`,"Označiť"))return;
+    await upd("grants",g.id,{appSections:(g.appSections||[]).map(x=>gaSt(x)==="hotove"?x:Object.assign({},x,{st:"hotove"}))});toast("Všetky časti sú hotové.");return;}
   if((el=t.closest("[data-gaadd]"))){const g=get("grants",el.dataset.gaadd);if(!g)return;const nid="s"+Date.now().toString(36);S._gasel[g.id]=nid;
     await upd("grants",g.id,{appSections:[...(Array.isArray(g.appSections)?g.appSections:[]),{id:nid,title:"Nová časť",hint:"",limit:null,body:""}]});
     setTimeout(()=>{const i=document.querySelector(`[data-ga$="|${nid}|title"]`);if(i){i.focus();i.select();}},60);return;}
@@ -74,6 +79,7 @@ function gaiReview(gid,j,src,box,close){
   if(!rows.length)return fin("Claude vo formulári nenašiel žiadne časti, do ktorých sa píše text.");
   box.innerHTML=`<h2 style="margin:0 0 4px">Skontrolujte časti žiadosti</h2><p class="small muted" style="margin:0 0 10px">Zdroj: ${esc(src)}. Zaškrtnuté časti sa pridajú na koniec žiadosti. Časti, ktoré už máte, sa nezmenia.</p>
     <div class="aivlist">${rows.map((x,i)=>`<label class="aivrow${x.dup?" same":""}"><input type="checkbox" data-i="${i}" ${x.dup?"disabled":"checked"}><span class="aivl">${esc(x.title)}</span><span class="aivv">${x.hint?`<span class="aivtx">${esc(x.hint)}</span>`:'<span class="muted">bez pokynu</span>'}<small>${x.dup?"takú časť už máte – nezmení sa":[x.limit?`limit ${x.limit.toLocaleString("sk-SK")} znakov`:"bez limitu",x.body.trim()?`s textom (${x.body.length.toLocaleString("sk-SK")} znakov)`:""].filter(Boolean).join(" · ")}</small></span></label>`).join("")}</div>
+    ${rows.some(x=>x.body.trim())?`<label class="aivpick" style="margin-top:10px"><input type="checkbox" id="gai-done" ${rows.filter(x=>x.body.trim()).length*2>=rows.length?"checked":""}> Žiadosť je už podaná – označiť pridané časti ako hotové</label>`:""}
     <p class="small muted" style="margin:10px 0 0">${aiCost(j.usage,j.model)}</p>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-a="x">Zrušiť</button><button class="btn pri" data-a="save">Pridať vybrané</button></div>`;
   box.querySelector('[data-a="x"]').onclick=close;
@@ -81,7 +87,8 @@ function gaiReview(gid,j,src,box,close){
     const pick=[...box.querySelectorAll("input[data-i]:checked")].map(c=>rows[+c.dataset.i]);
     if(!pick.length){toast("Nič nie je vybrané.");return;}
     const g1=get("grants",gid);if(!g1){close();return;}const t0=Date.now().toString(36);
-    const add=pick.map((x,i)=>({id:"s"+t0+i,title:x.title,hint:x.hint,limit:x.limit,body:x.body}));
+    const fin=!!(box.querySelector("#gai-done")&&box.querySelector("#gai-done").checked);
+    const add=pick.map((x,i)=>Object.assign({id:"s"+t0+i,title:x.title,hint:x.hint,limit:x.limit,body:x.body},fin?{st:"hotove"}:{}));
     close();await upd("grants",gid,{appSections:[...(Array.isArray(g1.appSections)?g1.appSections:[]),...add]});toast("Pridané časti: "+add.length+".");};
 }
 document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-aiziadost]");if(b){ev.preventDefault();gaiOpen(b.dataset.aiziadost);}});

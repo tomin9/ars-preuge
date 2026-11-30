@@ -6,26 +6,32 @@ const AIV_F=[["provider","Poskytovateľ","t"],["program","Program / výzva","t"]
   ["settleDue","Termín vyúčtovania","d"],["callUrl","Odkaz na výzvu","t"],["callApplicants","Kto môže žiadať","l"],["callPurpose","Na čo možno dotáciu použiť","l"],["callAttach","Povinné prílohy a podmienky","l"],["callText","Poznámky k výzve","l"]];
 const aivShow=(v,t)=>v==null||v===""?'<span class="muted">—</span>':t==="d"?esc(fdate(String(v))):t==="n"?esc(eur(v)):`<span class="aivtx">${esc(String(v))}</span>`;
 function aivCur(g,k){if(k==="provider")return provName(g)||"";return g[k]??"";}
-/* spoločné okno: odkaz / nahrané PDF / PDF z dokumentov grantu → server → done(j,src,url,box,close) */
+/* spoločné okno: odkaz / nahrané PDF / PDF z dokumentov grantu → server → done(j,src,url,box,close);
+   o.multi (zmluva, od 2.1.12): PDF z dokumentov sa vyberajú zaškrtnutím – aj viac naraz (zmluva a dodatky), pošlú sa ako {assets:[…]} */
 function aiSource(gid,o){
   const g=get("grants",gid);if(!g)return;
   if(!(window.ARSP&&ARSP.ai)){toast("Napojenie na Claude ešte nie je nastavené – administrátor vloží API kľúč vo WordPresse (Ars Preuge).",7000);return;}
-  const L=$("#layer2");const pdfs=(g.docs||[]).filter(d=>d.asset&&/\.pdf$/i.test(d.name||"")).sort((a,b)=>(b.kind===o.kind)-(a.kind===o.kind)).map(d=>[d.asset,d.name]);
+  const L=$("#layer2");const pdfs=(g.docs||[]).filter(d=>d.asset&&/\.pdf$/i.test(d.name||"")).sort((a,b)=>(b.kind===o.kind)-(a.kind===o.kind)).map(d=>[d.asset,d.name,d.kind||""]);
   L.innerHTML=`<div class="scrim"><div class="modal aivm" role="dialog" aria-modal="true" aria-label="${o.title}"><h2 style="margin:0 0 6px">${o.title}</h2>
     <p class="small muted" style="margin:0 0 14px">${o.intro} Pred uložením ich skontrolujete. Trvá to zvyčajne do minúty.</p>
     <div class="dfld"><label for="aiv-url">${o.urlLabel}</label><input type="url" id="aiv-url" placeholder="https://…" value="${esc(o.url||"")}" style="width:100%"></div>
     <div class="dfld" style="margin-top:12px"><label for="aiv-file">alebo nahrajte PDF (napr. stiahnuté z grantového systému)</label><input type="file" id="aiv-file" accept="application/pdf,.pdf"></div>
-    ${pdfs.length?`<div class="dfld" style="margin-top:12px"><label for="aiv-doc">alebo použite PDF z dokumentov grantu</label><select id="aiv-doc" style="width:100%"><option value="">—</option>${pdfs.map(([a,n])=>`<option value="${esc(a)}">${esc(n)}</option>`).join("")}</select></div>`:""}
+    ${pdfs.length&&o.multi?`<div class="dfld" style="margin-top:12px"><span class="small muted">PDF z dokumentov grantu (zmluva aj dodatky naraz)</span>${pdfs.map(([a,n,k])=>`<label class="aivpick"><input type="checkbox" data-aivdoc="${esc(a)}" ${k===o.kind?"checked":""}> ${esc(n)}</label>`).join("")}</div>`
+      :pdfs.length?`<div class="dfld" style="margin-top:12px"><label for="aiv-doc">alebo použite PDF z dokumentov grantu</label><select id="aiv-doc" style="width:100%"><option value="">—</option>${pdfs.map(([a,n])=>`<option value="${esc(a)}">${esc(n)}</option>`).join("")}</select></div>`:""}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-a="0">Zrušiť</button><button class="btn pri" data-a="go">Načítať</button></div></div></div>`;
   const close=()=>{L.innerHTML="";};
   L.querySelector('[data-a="0"]').onclick=close;
   L.querySelector('[data-a="go"]').onclick=async()=>{
-    const url=$("#aiv-url").value.trim(),file=$("#aiv-file").files[0],doc=$("#aiv-doc")?$("#aiv-doc").value:"";
-    if(!url&&!file&&!doc){toast("Vložte odkaz alebo vyberte PDF.");return;}
+    const url=$("#aiv-url").value.trim(),file=$("#aiv-file").files[0],doc=$("#aiv-doc")?$("#aiv-doc").value:"",docs=[...L.querySelectorAll("input[data-aivdoc]:checked")].map(c=>c.dataset.aivdoc);
+    if(!url&&!file&&!doc&&!docs.length){toast("Vložte odkaz alebo vyberte PDF.");return;}
     let req={},src="";
     const box=L.querySelector(".aivm");
     const wait=t=>{box.innerHTML=`<h2 style="margin:0 0 10px">${o.title}</h2><div class="aivwait"><span class="aivspin" aria-hidden="true"></span><span>${esc(t)}</span></div>`;};
-    if(file){wait("Nahrávam PDF…");const d=await uploadDoc(file,{en:"grants",id:gid,kind:o.kind});if(!d||!d.asset){close();return;}
+    if(o.multi){const A=[...docs],N=docs.map(a=>(pdfs.find(x=>x[0]===a)||[0,"dokument"])[1]);
+      if(file){wait("Nahrávam PDF…");const d=await uploadDoc(file,{en:"grants",id:gid,kind:o.kind});if(!d||!d.asset){close();return;}
+        const g1=get("grants",gid);await upd("grants",gid,{docs:[...((g1&&g1.docs)||[]),Object.assign(d,{kind:o.kind,at:Date.now()})]});A.push(d.asset);N.push(file.name);}
+      if(url)N.push(url);req=Object.assign(A.length?{assets:A}:{},url?{url}:{});src=N.join(", ");}
+    else if(file){wait("Nahrávam PDF…");const d=await uploadDoc(file,{en:"grants",id:gid,kind:o.kind});if(!d||!d.asset){close();return;}
       const g1=get("grants",gid);await upd("grants",gid,{docs:[...((g1&&g1.docs)||[]),Object.assign(d,{kind:o.kind,at:Date.now()})]});req={asset:d.asset};src=file.name;}
     else if(doc){req={asset:doc};src=(pdfs.find(x=>x[0]===doc)||[0,"dokument"])[1];}
     else{req={url};src=url;}

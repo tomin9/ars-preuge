@@ -1,4 +1,4 @@
-/* ===== Sekcia Granty: zoznam a detail grantu (výzva, žiadosť, zmluva, rozpočet, úlohy, podujatia), doplnenie údajov o výzve.
+/* ===== Sekcia Granty: zoznam a detail grantu (výzva, žiadosť, zmluva, rozpočet, úlohy, podujatia, dokumenty), doplnenie údajov o výzve.
    Časť programu – plugin ju vloží do app/index.html na miesto riadku //@subor js/sekcie/granty.js. Nie je to samostatný skript. ===== */
 /* ----- Granty ----- */
 const GCOLS=[["Príprava",["napad","priprava","pozastavene"]],["Podané",["podane"]],["Schválené",["schvalene"]],["Zrealizované",["zrealizovane"]],["Uzavreté",["vyuctovane","nepodporene"]]];
@@ -46,6 +46,7 @@ VIEWS.grant=()=>{
   let body="";
   if(gtab==="vyzva")body=grantCallTab(g);  /* vzhľad ako Texty podujatia – grant-nacitanie.js */
   else if(gtab==="ziadost")body=grantAppTab(g);
+  else if(gtab==="zmluva")body=grantContractTab(g);
   else if(gtab==="ulohy")body=`<div class="panel"><div class="spread"><h2>Úlohy</h2><button class="btn sm" data-create="tasks" data-defs='${esc(JSON.stringify(def))}'>+ Úloha</button></div>
         ${T.length?`<ul class="items">${T.sort((a,b)=>isDone(a)-isDone(b)||byDue(a,b)).map(taskLi).join("")}</ul>`:`<div class="empty">Ku grantu zatiaľ nie sú úlohy. Pridajte napríklad vyúčtovanie, záverečnú správu alebo zverejnenie loga poskytovateľa.</div>`}</div>
     <div class="grid2" style="margin-top:20px"><div class="panel"><div class="spread"><h2>Postup</h2><span class="meta">${cl.filter(x=>x.d).length} / ${cl.length}</span></div>
@@ -88,7 +89,7 @@ function callImport(id){
     if(!Object.keys(patch).length){toast("V texte som nenašiel žiadne známe polia.");return;}
     done();upd("grants",id,patch);toast("Doplnených polí: "+Object.keys(patch).length+".");};
 }
-const GRTABS=[["vyzva","Výzva"],["ziadost","Žiadosť"],["rozpocet","Rozpočet"],["ulohy","Úlohy"],["podujatia","Podujatia"],["dokumenty","Dokumenty"]];  /* záložka Zmluva zrušená (1.70.0): dokumenty sú v hlavnej karte, Postup a kontakty v Úlohách */
+const GRTABS=[["vyzva","Výzva"],["ziadost","Žiadosť"],["zmluva","Zmluva"],["rozpocet","Rozpočet"],["ulohy","Úlohy"],["podujatia","Podujatia"],["dokumenty","Dokumenty"]];  /* Zmluva: v 1.70.0 zrušená, od 2.1.12 znova – dokumenty zmluvy, znenie a záväzky (grant-zmluva.js) */
 const GDOCS=[["ziadost","Žiadosť","podaná žiadosť, prílohy, rozpočet zo žiadosti"],["zmluva","Zmluva","zmluva o poskytnutí dotácie, dodatky"],["vyuctovanie","Vyúčtovanie","vyúčtovanie, záverečná správa, doklady"]];
 
 /* ===== Grant – záložka Dokumenty (od 2.0.8): sekcie s náhľadmi dokumentov. Pevné sekcie Výzva · Žiadosť · Zmluva · Vyúčtovanie sa dajú
@@ -117,6 +118,16 @@ function gdThumb(d){   /* náhľad: obrázok, prvá strana PDF, náhľad z Googl
   if(d.asset&&ext==="pdf")return`${fb}<canvas data-pdfthumb="${esc(href)}" hidden></canvas>`;
   if(m)return`${fb}<img src="https://drive.google.com/thumbnail?id=${esc(m)}&sz=w300" alt="" loading="lazy" onerror="this.remove()">`;
   return fb;}
+/* panel jednej sekcie dokumentov (náhľady, nahrať, odkaz, pretiahnutie) – Dokumenty aj záložka Zmluva (od 2.1.12) */
+function gdPanel(g,sel,D,ed,kick){
+  const gid=esc(g.id),kind=sel.id==="__ine"?"ostatne":sel.id,key=`${gdKind(g.id)}:${gid}:${esc(kind)}`;
+  return`<div class="panel txmain docslot gdmain"${ed?` data-ddrop="${key}"`:""}><div class="txhead"><div style="min-width:0;flex:1"><div class="kick">${esc(kick)} / ${esc(g.name||"")}</div>
+      ${ed&&!sel.fixed?`<input type="text" class="txtitle" data-gdname="${gid}|${esc(sel.id)}" value="${esc(sel.label)}" aria-label="Názov sekcie" maxlength="80" placeholder="Názov sekcie">`:`<div class="txtitle" style="font-size:28px;font-weight:600">${esc(sel.label)}</div>`}</div>
+      ${ed?`<div class="row" style="flex:none;gap:4px"><label class="tplus" title="Nahrať súbor" aria-label="Nahrať súbor">${GD_I.up}<input type="file" multiple data-dfile="${key}" hidden></label><button type="button" class="tplus" data-dlink="${key}" title="Pridať odkaz" aria-label="Pridať odkaz">${GD_I.link}</button>${sel.fixed?"":`<button type="button" class="tplus tdel" data-gddel="${gid}|${esc(sel.id)}" title="Odstrániť sekciu" aria-label="Odstrániť sekciu">${GD_I.del}</button>`}</div>`:""}</div>
+    <div class="gdbody">${D.length?`<div class="gdgrid">${D.map(({d,i})=>`<div class="gdt"><a class="gdth" href="${esc(docHref(d))}" target="_blank" rel="noopener" title="${esc(d.name||"Dokument")}">${gdThumb(d)}</a>${ed?`<button type="button" class="gdrm gdren" data-gdren="${gid}|${i}" title="Premenovať" aria-label="Premenovať dokument"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button type="button" class="gdrm" data-docrm="${gdKind(g.id)}:${gid}:${i}" title="Odstrániť dokument" aria-label="Odstrániť dokument">${GD_I.del}</button>`:""}<a class="gdn" href="${esc(docHref(d))}" target="_blank" rel="noopener" title="${esc(d.name||"Dokument")}">${esc(String(d.name||"Dokument").replace(/\.[a-z0-9]{2,4}$/i,""))}</a></div>`).join("")}</div>`
+      :`<div class="gdempty">${ed?"Zatiaľ prázdne – nahrajte súbor alebo pridajte odkaz ikonami vpravo hore.":"Zatiaľ prázdne."}</div>`}</div></div>`;
+
+}
 S._gdsel=S._gdsel||{};
 function gDocsTab(g){   /* ako Výzva a Žiadosť: zoznam sekcií vľavo, vybraná sekcia s náhľadmi vpravo */
   const gid=esc(g.id),ed=accEditRec(gdKind(g.id),g)&&!S.readOnly,all=(g.docs||[]).map((d,i)=>({d,i})),S2=gdSecs(g),ids=new Set(S2.map(x=>x.id));
@@ -128,12 +139,7 @@ function gDocsTab(g){   /* ako Výzva a Žiadosť: zoznam sekcií vľavo, vybran
     +(ed?`<div class="gdsep"></div><button type="button" class="txi txadd" data-gdadd="${gid}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="txt"><b>Pridať sekciu</b></span></button>`:"");
   if(!sel)return`<div class="txm"><div class="txlist galist">${list}</div><div><div class="panel txmain gdmain"><div class="txhead"><div style="min-width:0;flex:1"><div class="kick">Dokumenty / ${esc(g.name||"")}</div><div class="txtitle" style="font-size:28px;font-weight:600">Žiadne sekcie</div></div></div>
     <div class="gdbody"><div class="gdempty">Všetky sekcie sú odstránené. Novú pridáte vľavo cez „+ Pridať sekciu“.</div></div></div></div></div>`;   /* oprava 2.0.33: po zmazaní poslednej sekcie stránka spadla */
-  const D=docsOf(sel),kind=sel.id==="__ine"?"ostatne":sel.id,key=`${gdKind(g.id)}:${gid}:${esc(kind)}`;
-  const main=`<div class="panel txmain docslot gdmain"${ed?` data-ddrop="${key}"`:""}><div class="txhead"><div style="min-width:0;flex:1"><div class="kick">Dokumenty / ${esc(g.name||"")}</div>
-      ${ed&&!sel.fixed?`<input type="text" class="txtitle" data-gdname="${gid}|${esc(sel.id)}" value="${esc(sel.label)}" aria-label="Názov sekcie" maxlength="80" placeholder="Názov sekcie">`:`<div class="txtitle" style="font-size:28px;font-weight:600">${esc(sel.label)}</div>`}</div>
-      ${ed?`<div class="row" style="flex:none;gap:4px"><label class="tplus" title="Nahrať súbor" aria-label="Nahrať súbor">${GD_I.up}<input type="file" multiple data-dfile="${key}" hidden></label><button type="button" class="tplus" data-dlink="${key}" title="Pridať odkaz" aria-label="Pridať odkaz">${GD_I.link}</button>${sel.fixed?"":`<button type="button" class="tplus tdel" data-gddel="${gid}|${esc(sel.id)}" title="Odstrániť sekciu" aria-label="Odstrániť sekciu">${GD_I.del}</button>`}</div>`:""}</div>
-    <div class="gdbody">${D.length?`<div class="gdgrid">${D.map(({d,i})=>`<div class="gdt"><a class="gdth" href="${esc(docHref(d))}" target="_blank" rel="noopener" title="${esc(d.name||"Dokument")}">${gdThumb(d)}</a>${ed?`<button type="button" class="gdrm gdren" data-gdren="${gid}|${i}" title="Premenovať" aria-label="Premenovať dokument"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button type="button" class="gdrm" data-docrm="${gdKind(g.id)}:${gid}:${i}" title="Odstrániť dokument" aria-label="Odstrániť dokument">${GD_I.del}</button>`:""}<a class="gdn" href="${esc(docHref(d))}" target="_blank" rel="noopener" title="${esc(d.name||"Dokument")}">${esc(String(d.name||"Dokument").replace(/\.[a-z0-9]{2,4}$/i,""))}</a></div>`).join("")}</div>`
-      :`<div class="gdempty">${ed?"Zatiaľ prázdne – nahrajte súbor alebo pridajte odkaz ikonami vpravo hore.":"Zatiaľ prázdne."}</div>`}</div></div>`;
+  const main=gdPanel(g,sel,docsOf(sel),ed,"Dokumenty");
   return`<div class="txm"><div class="txlist galist">${list}</div><div>${main}</div></div>`;
 }
 document.addEventListener("change",ev=>{const el=ev.target.closest&&ev.target.closest("[data-gdname]");if(!el)return;const[gid,sid]=el.dataset.gdname.split("|"),g=gdGet(gid);if(!g)return;

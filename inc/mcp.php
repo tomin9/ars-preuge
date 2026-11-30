@@ -279,7 +279,7 @@ function arsp_mcp_tools() {
             'inputSchema' => array('type' => 'object', 'properties' => array(
                 'stav' => array('type' => 'string', 'enum' => array('aktivne', 'vsetky', 'napad', 'priprava', 'podane', 'schvalene', 'zrealizovane', 'vyuctovane', 'nepodporene', 'pozastavene'), 'description' => 'Predvolene aktívne (všetko okrem vyúčtovaných, nepodporených a pozastavených).'),
                 'hladaj' => $str))),
-        array('name' => 'grant', 'description' => 'Podrobnosti grantu: údaje výzvy, termíny, rozpočtové položky s čerpaním, časti žiadosti, prepojené podujatia a otvorené úlohy.',
+        array('name' => 'grant', 'description' => 'Podrobnosti grantu: údaje výzvy, termíny, rozpočtové položky s čerpaním, časti žiadosti, záväzky zo zmluvy (k čomu sme sa zaviazali), prepojené podujatia a otvorené úlohy.',
             'inputSchema' => array('type' => 'object', 'required' => array('grant'), 'properties' => array('grant' => $str + array('description' => 'Id alebo názov grantu.')))),
         array('name' => 'kontakty', 'description' => 'Vyhľadá kontakty (ľudí, firmy, organizácie, médiá) a vráti meno, typ, roly, organizácie s funkciou, e-mail a telefón. Iné osobné údaje nevracia. Bez filtra vráti prvých 30 kontaktov podľa abecedy.',
             'inputSchema' => array('type' => 'object', 'properties' => array(
@@ -536,10 +536,21 @@ function arsp_mcp_call($name, $a) {
         $ev = array(); foreach (arsp_mcp_list('events') as $e) if (in_array($g['id'], (array) (isset($e['grantIds']) ? $e['grantIds'] : array()), true)) $ev[] = arsp_mcp_event_out($e);
         $app = array(); foreach ((array) (isset($g['appSections']) ? $g['appSections'] : array()) as $s) if (is_array($s)) $app[] = arsp_mcp_clean(array('cast' => isset($s['title']) ? $s['title'] : '', 'znakov' => function_exists('mb_strlen') ? mb_strlen((string) (isset($s['body']) ? $s['body'] : '')) : strlen((string) (isset($s['body']) ? $s['body'] : '')), 'limit' => isset($s['limit']) ? $s['limit'] : ''));
         $tasks = array_filter(arsp_mcp_list('tasks'), function ($t) use ($g) { return (isset($t['grantId']) ? $t['grantId'] : '') === $g['id'] && !arsp_mcp_task_done($t); });
+        /* záväzky zo zmluvy (od 2.1.12, záložka Zmluva): čo, do kedy, článok a stav úlohy, ak z neho vznikla */
+        $KZ = array('termin' => 'Termíny', 'sprava' => 'Vyúčtovanie a správy', 'financie' => 'Financie a doklady', 'publicita' => 'Publicita a logo', 'zmeny' => 'Oznamovanie zmien', 'ine' => 'Ostatné');
+        $zv = array();
+        foreach ((isset($g['contractDuties']) && is_array($g['contractDuties']) ? $g['contractDuties'] : array()) as $z) {
+            if (!is_array($z) || trim((string) (isset($z['t']) ? $z['t'] : '')) === '') continue;
+            $tk = !empty($z['taskId']) ? arsp_mcp_get('tasks', $z['taskId']) : null;
+            $zv[] = arsp_mcp_clean(array('co' => (string) $z['t'], 'termin' => isset($z['due']) ? (string) $z['due'] : '', 'kedy' => isset($z['when']) ? (string) $z['when'] : '',
+                'clanok' => isset($z['art']) ? (string) $z['art'] : '', 'druh' => arsp_mcp_lbl($KZ, isset($z['kind']) ? $z['kind'] : 'ine'),
+                'uloha' => $tk && empty($tk['_stub']) ? arsp_mcp_lbl($L['task'], isset($tk['status']) ? $tk['status'] : 'inbox') : ''));
+        }
         return arsp_mcp_clean(array(
             'grant' => arsp_mcp_grant_out($g),
             'vyzva' => arsp_mcp_clean(array('cislo_vyzvy' => isset($g['callNo']) ? $g['callNo'] : '', 'min_dotacia' => isset($g['callMin']) ? $g['callMin'] : '', 'max_dotacia' => isset($g['callMax']) ? $g['callMax'] : '', 'spolufinancovanie' => isset($g['cofinPct']) ? $g['cofinPct'] : '', 'kto_moze_ziadat' => arsp_mcp_cut(isset($g['callApplicants']) ? $g['callApplicants'] : '', 1200), 'na_co' => arsp_mcp_cut(isset($g['callPurpose']) ? $g['callPurpose'] : '', 1500), 'prilohy_a_podmienky' => arsp_mcp_cut(isset($g['callAttach']) ? $g['callAttach'] : '', 1500), 'odkaz' => isset($g['callUrl']) ? $g['callUrl'] : '')),
             'cislo_zmluvy' => isset($g['contractNo']) ? $g['contractNo'] : '',
+            'zavazky_zo_zmluvy' => $zv,
             'rozpoctove_polozky' => $LB, 'sumy' => $masked ? 'skryté (tento účet nemá prístup k sumám)' : '',
             'casti_ziadosti' => $app, 'podujatia' => $ev,
             'otvorene_ulohy' => array_map('arsp_mcp_task_out', array_values($tasks)),

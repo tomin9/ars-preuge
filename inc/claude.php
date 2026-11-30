@@ -136,6 +136,32 @@ function arsp_claude_app_system() {
         . "- body: celé znenie, ktoré je v poli už vyplnené (pri vyplnenej žiadosti) – doslova, slovo od slova, nič neskracuj, nezhŕňaj ani neopravuj a nevynechaj žiadnu vetu; zachovaj odseky a odrážky (každý odsek a odrážka na novom riadku). Pri prázdnom vzore \"\". Nič si nevymýšľaj.";
 }
 
+/** Schéma zmluvy o dotácii (od 2.1.12): celé znenie po článkoch, záväzky prijímateľa a údaje grantu. */
+function arsp_claude_contract_schema() {
+    $s = array('type' => 'string');
+    $d = array('type' => 'string', 'description' => 'RRRR-MM-DD alebo prázdny text');
+    $n = array('anyOf' => array(array('type' => 'number'), array('type' => 'null')));
+    $art = array('type' => 'object', 'properties' => array('title' => $s, 'body' => $s), 'required' => array('title', 'body'), 'additionalProperties' => false);
+    $duty = array('type' => 'object', 'properties' => array(
+        'what' => $s, 'due' => $d, 'when' => $s, 'article' => $s,
+        'kind' => array('type' => 'string', 'enum' => array('termin', 'publicita', 'financie', 'sprava', 'zmeny', 'ine')),
+    ), 'required' => array('what', 'due', 'when', 'article', 'kind'), 'additionalProperties' => false);
+    $f = array('contractNo' => $s, 'approved' => $n, 'spendFrom' => $d, 'realFrom' => $d, 'realTo' => $d, 'settleDue' => $d, 'cofinReq' => $n, 'shiftPct' => $n);
+    return array('type' => 'object', 'properties' => array(
+        'articles' => array('type' => 'array', 'items' => $art),
+        'duties' => array('type' => 'array', 'items' => $duty),
+        'fields' => array('type' => 'object', 'properties' => $f, 'required' => array_keys($f), 'additionalProperties' => false),
+    ), 'required' => array('articles', 'duties', 'fields'), 'additionalProperties' => false);
+}
+
+function arsp_claude_contract_system() {
+    return "Pomáhaš občianskemu združeniu Ars Preuge (kultúra, Prievidza) so zmluvami o poskytnutí dotácie alebo grantu. Ars Preuge je PRIJÍMATEĽ. Dostaneš zmluvu (prípadne aj jej dodatky) a pripravíš tri veci.\n"
+        . "1) articles – celé znenie zmluvy po článkoch, v poradí ako v dokumente. Úvod so zmluvnými stranami je prvá časť (title „Zmluvné strany“). Každý článok je jedna časť: title = číslo a nadpis článku (napr. „Článok III – Práva a povinnosti prijímateľa“), body = celý text článku doslova, slovo od slova, vrátane číslovaných bodov; nič neskracuj, nezhŕňaj, neopravuj a nevynechaj. Zachovaj odseky a body (každý na novom riadku, medzi odsekmi prázdny riadok). Podpisy a pečiatky vynechaj. Prílohy, ktoré sú v dokumente, sú ďalšie časti. Pri viacerých dokumentoch (zmluva a dodatky) začni každý ďalší dokument časťou s jeho názvom (napr. „Dodatok č. 1“) a pokračuj jeho článkami.\n"
+        . "2) duties – všetky povinnosti PRIJÍMATEĽA (Ars Preuge), teda k čomu sme sa zaviazali; povinnosti poskytovateľa nie. Každá povinnosť zvlášť, žiadna dvakrát. what: čo treba urobiť alebo dodržať, stručne po slovensky ako úloha s neurčitkom (napr. „Predložiť vyúčtovanie dotácie“, „Uvádzať logo poskytovateľa na všetkých propagačných materiáloch“). due: konkrétny dátum RRRR-MM-DD, ak zo zmluvy vyplýva – aj vypočítaný (napr. 30 dní po skončení realizácie); inak prázdny text. when: kedy, slovami (napr. „do 30 dní od ukončenia projektu“, „priebežne“, „do 15 dní od zmeny“, „10 rokov“); ak je len dátum, zopakuj ho slovami. article: kde to je (napr. „čl. V ods. 3“). kind: termin = termíny realizácie, odovzdania, podpisu; publicita = logo, texty, označovanie, propagácia; financie = účel a oprávnenosť výdavkov, účet, doklady, vrátenie dotácie, spolufinancovanie; sprava = vyúčtovanie, záverečná a priebežné správy, výstupy; zmeny = oznamovanie zmien a súhlasy poskytovateľa; ine = kontrola, archivácia, ostatné.\n"
+        . "3) fields – údaje zo zmluvy: contractNo číslo zmluvy (registrácie), approved poskytnutá suma v eurách (číslo), spendFrom od kedy sú výdavky oprávnené, realFrom a realTo obdobie realizácie, settleDue termín vyúčtovania (dátum, aj vypočítaný), cofinReq povinné spolufinancovanie v eurách (číslo), shiftPct povolený presun medzi položkami rozpočtu v percentách (číslo). Čo v zmluve nie je, nechaj prázdne (pri číslach null) – nehádaj.\n"
+        . "Dátumy vo formáte RRRR-MM-DD. Nič si nevymýšľaj.";
+}
+
 add_action('rest_api_init', function () {
     $perm = function () { return current_user_can(ARSP_CAP); };
     /* Načítanie výzvy: { asset: id nahraného súboru } alebo { url: odkaz } → navrhované údaje (nič sa neukladá) */
@@ -171,6 +197,36 @@ add_action('rest_api_init', function () {
             if (is_wp_error($out)) return $out;
             $sec = isset($out['data']['sections']) && is_array($out['data']['sections']) ? $out['data']['sections'] : array();
             return array('sections' => $sec, 'usage' => $out['usage'], 'model' => $out['model']);
+        },
+    ));
+    /* Načítanie zmluvy (od 2.1.12): { assets: [id, …] } (zmluva a dodatky, najviac 5) alebo { asset } alebo { url } → znenie, záväzky, údaje (nič sa neukladá) */
+    register_rest_route('arsp/v1', '/ai/zmluva', array(
+        'methods' => 'POST', 'permission_callback' => $perm,
+        'callback' => function (WP_REST_Request $r) {
+            if (function_exists('arsp_acc_can') && !arsp_acc_can('granty', 2)) return new WP_Error('forbidden', 'Na načítanie cez Claude treba právo upravovať granty.', array('status' => 403));
+            $lock = 'arsp_ai_busy_' . get_current_user_id();
+            if (get_transient($lock)) return new WP_Error('busy', 'Claude ešte číta predchádzajúci dokument – počkajte, kým skončí.', array('status' => 429));
+            $ids = $r->get_param('assets'); $ids = is_array($ids) ? $ids : array();
+            if ($r->get_param('asset')) $ids[] = $r->get_param('asset');
+            $ids = array_slice(array_values(array_unique(array_filter(array_map('strval', $ids)))), 0, 5);
+            $content = array(); $size = 0;
+            foreach ($ids as $id) {
+                $b = arsp_claude_asset_block($id);
+                if (is_wp_error($b)) return $b;
+                if (isset($b['source']['data'])) $size += strlen($b['source']['data']);
+                $content[] = $b;
+            }
+            if ($r->get_param('url')) { $b = arsp_claude_url_block($r->get_param('url')); if (is_wp_error($b)) return $b; $content[] = $b; }
+            if (!$content) return new WP_Error('no_source', 'Vyberte zmluvu (PDF) alebo vložte odkaz.', array('status' => 400));
+            if ($size > 28 * 1024 * 1024) return new WP_Error('too_big', 'Dokumenty sú spolu príliš veľké – načítajte zmluvu a dodatky po jednom.', array('status' => 400));
+            set_transient($lock, 1, 300);
+            $content[] = array('type' => 'text', 'text' => (count($content) > 1 ? 'Toto je zmluva o poskytnutí dotácie a jej dodatky (v poradí, ako idú).' : 'Toto je zmluva o poskytnutí dotácie.') . ' Prijímateľ je Ars Preuge. Priprav celé znenie, záväzky a údaje podľa pokynov. Dnešný dátum: ' . wp_date('Y-m-d') . '.');
+            $out = arsp_claude_call($content, arsp_claude_contract_system(), arsp_claude_contract_schema(), 'medium', 64000);   /* celé znenie zmluvy – dosť miesta aj pre dlhú zmluvu s dodatkami */
+            delete_transient($lock);
+            if (is_wp_error($out)) return $out;
+            $D = $out['data'];
+            return array('articles' => isset($D['articles']) && is_array($D['articles']) ? $D['articles'] : array(), 'duties' => isset($D['duties']) && is_array($D['duties']) ? $D['duties'] : array(),
+                'fields' => isset($D['fields']) && is_array($D['fields']) ? $D['fields'] : array(), 'usage' => $out['usage'], 'model' => $out['model']);
         },
     ));
 });
