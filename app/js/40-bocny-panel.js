@@ -189,6 +189,7 @@ function bindPart(root,e,r){
       if(k==="grantId"&&v&&!cur.projectId){const g=get("grants",v);if(g&&g.projectId)patch.projectId=g.projectId;}
       if(k==="lineId"&&v){const l=get("lines",v);if(l&&l.grantId&&!cur.grantId){patch.grantId=l.grantId;const g=get("grants",l.grantId);if(g&&g.projectId&&!cur.projectId)patch.projectId=g.projectId;}}
       if(k==="cofinGrantId")patch.cofin=false;
+      if(k==="grantId"&&cur.lineId){const l=get("lines",cur.lineId);if(l&&l.grantId!==v&&l.grantId!==cofinG(cur))patch.lineId="";}   /* od 2.1.20: pri presune do iného grantu sa zruší položka starého grantu */
       if(k==="date"&&e==="ledger")patch.paid=!!v;
       if(k==="status"&&e==="tasks")patch.doneAt=v==="hotove"?Date.now():null;
       if(k==="birthNo"&&e==="contacts"){const d=rcDate(v);if(d&&(!cur.birthDate||cur.birthDate===rcDate(cur.birthNo))){patch.birthDate=d;const bi=root.querySelector('[data-f="birthDate"]');if(bi)bi.value=d;}}

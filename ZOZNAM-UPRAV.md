@@ -97,6 +97,7 @@ Súpis vznikol pri podrobnej prehliadke celého kódu (8. 11. 2026). Opravené b
 - [x] 🟡 **E12. Zabezpečenie je jedno pre celú aplikáciu** – ✅ opravené v 2.0.99: Zabezpečenie má každé podujatie (záložka hneď za Dramaturgiou, zrkadlí Program a bloky diel); záznamy zabezpečenia aj dodávky majú `eventId`, staré sa zapíšu k prvému ročníku NOX:art, súhrny a dodávky sa počítajú podľa podujatia, Inventár → Technika zbiera zo všetkých podujatí, server obmedzuje prístup podľa podujatia. Pôvodne: kolekcie `zabezpecenie`, `zabdodavky` nemali väzbu na podujatie a od 2.0.78 sa Zabezpečenie ukazovalo len pri prvom ročníku NOX:art.
 
 ---
+- [x] 🟡 **E13. Platba presunutá do iného grantu sa počítala v rozpočte pôvodného grantu** – po zmene grantu jej ostala rozpočtová položka starého grantu. ✅ opravené v 2.1.20: k položke sa ráta len platba pri jej grante (`onLine`, `lineOfG`), v novom grante je medzi nezaradenými; pri zmene grantu v platbe sa stará položka zruší.
 
 ## Odporúčané poradie
 

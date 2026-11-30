@@ -36,7 +36,7 @@ VIEWS.grant=()=>{
   const step=(label,d,doneSt)=>{const done=doneSt.includes(g.status);const n=daysTo(d);const cls=done?"done":d&&n<0?"bad":d&&n<=30?"now":"";
     return`<div class="${cls}"><span>${label}</span><b>${d?fdate(d):"—"}</b>${d&&!done?`<span>${n<0?`<span class="late">pred ${-n} d</span>`:n===0?'<span class="late">dnes</span>':`o ${n} d`}</span>`:done?'<span>hotovo</span>':""}</div>`;};
   const lt=Ln.map(l=>({l,c:lineCalc(l)}));
-  const unassigned=c.L.filter(x=>x.type!=="prijem"&&!x.lineId);
+  const unassigned=c.L.filter(x=>x.type!=="prijem"&&!lineOfG(x,g));
   const cofinOk=c.cofinReq?c.sc>=c.cofinReq:true;
   const cl=g.checklist||[];
   const GRT=GRTABS.filter(t=>(t[0]!=="ulohy"||accRead("tasks"))&&(t[0]!=="podujatia"||accRead("events")));

@@ -94,6 +94,9 @@ function ledgerCalc(){
 }
 /* grant, ktorý položku financuje ako spolufinancovanie (staré záznamy: začiarknuté „cofin“ = spolufinancovanie vlastného grantu) */
 const cofinG=x=>x.cofinGrantId||(x.cofin?x.grantId||"":"");
+/* platba patrí k rozpočtovej položke, len kým je pri jej grante (od 2.1.20): po presune platby do iného grantu jej môže ostať staré lineId – to sa nepočíta */
+const onLine=(x,l)=>!!l&&x.lineId===l.id&&((!x.grantId&&!cofinG(x))||x.grantId===l.grantId||cofinG(x)===l.grantId);
+const lineOfG=(x,g)=>{const l=x.lineId?get("lines",x.lineId):null;return l&&l.grantId===g.id&&onLine(x,l)?l:null;};
 function grantCalc(g){
   const L=S.d.ledger.filter(x=>x.grantId===g.id||(x.type!=="prijem"&&cofinG(x)===g.id));let sg=0,sc=0,rec=0;
   let paidG=0,planG=0;
@@ -101,7 +104,7 @@ function grantCalc(g){
   const appr=+g.approved||0;return{L,sg,sc,rec,appr,rest:appr-sg,cofinReq:+g.cofinReq||0,paidG,planG};  /* sg = všetko (aj plánované); paidG = zaplatené, planG = plánované */
 }
 function lineCalc(l){
-  const L=S.d.ledger.filter(x=>x.lineId===l.id&&x.type!=="prijem");let sg=0,sc=0;
+  const L=S.d.ledger.filter(x=>onLine(x,l)&&x.type!=="prijem");let sg=0,sc=0;
   L.forEach(x=>{if(cofinG(x))sc+=+x.amount||0;else sg+=+x.amount||0;});return{L,sg,sc,spent:sg+sc};
 }
 function projCalc(p){

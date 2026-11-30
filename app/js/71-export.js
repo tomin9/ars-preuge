@@ -9,7 +9,7 @@ async function exportCsv(kind,id){
     rows=[[ORG.name+", IČO "+ORG.ico],["Podklad k vyúčtovaniu: "+(g.name||"")],["Poskytovateľ: "+provName(g)+(g.contractNo?", zmluva č. "+g.contractNo:"")],["Schválená suma: "+n(g.approved)+" €"],[],
       ["Rozpočtová položka","P. č.","Dátum","Doklad č.","Popis","Dodávateľ","Z dotácie","Spolufinancovanie","Vyplatené"]];
     const Ln=S.d.lines.filter(l=>l.grantId===g.id);
-    const groups=[...Ln.map(l=>({name:l.name||"Položka",L:c.L.filter(x=>x.lineId===l.id&&x.type!=="prijem"),l})),{name:"Bez priradenej položky",L:c.L.filter(x=>!x.lineId&&x.type!=="prijem")}];
+    const groups=[...Ln.map(l=>({name:l.name||"Položka",L:c.L.filter(x=>onLine(x,l)&&x.type!=="prijem"),l})),{name:"Bez priradenej položky",L:c.L.filter(x=>!lineOfG(x,g)&&x.type!=="prijem")}];
     groups.forEach(gr=>{if(!gr.L.length&&!gr.l)return;gr.L.sort((a,b)=>(a.date||"").localeCompare(b.date||"")).forEach(x=>rows.push([gr.name,(lc.map[x.id]||{}).seq,fdate(x.date),x.docNo,x.desc,ttl("contacts",get("contacts",x.contactId)),cofinG(x)?"":n(x.amount),cofinG(x)?n(x.amount):"",x.paid===false?"nie":"áno"]));
       rows.push([gr.name+" – spolu","","","","","",n(sum(gr.L.filter(x=>!cofinG(x)),x=>x.amount)),n(sum(gr.L.filter(x=>cofinG(x)),x=>x.amount)),gr.l&&gr.l.fromGrant?"rozpočet z dotácie "+n(gr.l.fromGrant):""]);});
     rows.push([],["SPOLU","","","","","",n(c.sg),n(c.sc),""]);

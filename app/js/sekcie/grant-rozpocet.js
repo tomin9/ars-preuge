@@ -10,7 +10,7 @@ function budgetCalc(g){
   const Ln=S.d.lines.filter(l=>l.grantId===g.id).sort((a,b)=>(a.ord??1e9)-(b.ord??1e9)||(a.createdAt||0)-(b.createdAt||0));
   const ids=new Set(Ln.map(l=>l.id));
   const line=l=>{
-    const P=S.d.ledger.filter(x=>x.lineId===l.id&&x.type!=="prijem");
+    const P=S.d.ledger.filter(x=>onLine(x,l)&&x.type!=="prijem");
     const o={l,P,plan:Math.max(+l.total||0,+l.fromGrant||0),planG:+l.fromGrant||0,orig:l.origTotal!=null?+l.origTotal||0:null,origG:l.origFromGrant!=null?+l.origFromGrant||0:null,paid:0,planned:0,paidG:0,plannedG:0};
     P.forEach(x=>{const a=+x.amount||0,gr=!cofinG(x);if(gbPaid(x)){o.paid+=a;if(gr)o.paidG+=a;}else{o.planned+=a;if(gr)o.plannedG+=a;}});
     o.act=o.paid+o.planned;o.actG=o.paidG+o.plannedG;o.rest=Math.round((o.plan-o.act)*100)/100;return o;};
@@ -21,7 +21,7 @@ function budgetCalc(g){
   const cats=order.map(name=>{const I=L.filter(x=>gbCat(x.l)===name);
     const c={name,I,plan:add(I,"plan"),planG:add(I,"planG"),paid:add(I,"paid"),planned:add(I,"planned"),paidG:add(I,"paidG"),plannedG:add(I,"plannedG"),
       orig:I.some(x=>x.orig!=null)?sum(I,x=>x.orig??0):null};c.act=c.paid+c.planned;c.actG=c.paidG+c.plannedG;c.rest=Math.round((c.plan-c.act)*100)/100;return c;}).filter(c=>c.I.length);   /* prázdne kategórie (bez položiek) sa neukazujú – zostávajú len v údajoch */
-  const un=S.d.ledger.filter(x=>x.type!=="prijem"&&(x.grantId===g.id||cofinG(x)===g.id)&&!ids.has(x.lineId));
+  const un=S.d.ledger.filter(x=>x.type!=="prijem"&&(x.grantId===g.id||cofinG(x)===g.id)&&!(ids.has(x.lineId)&&lineOfG(x,g)));
   const T={plan:add(L,"plan"),planG:add(L,"planG"),paid:add(L,"paid"),planned:add(L,"planned"),paidG:add(L,"paidG"),plannedG:add(L,"plannedG"),orig:L.some(x=>x.orig!=null)?sum(L,x=>x.orig??0):null};
   T.unPaid=sum(un.filter(gbPaid),x=>x.amount);T.unPlanned=sum(un.filter(x=>!gbPaid(x)),x=>x.amount);
   T.act=T.paid+T.planned+T.unPaid+T.unPlanned;T.rest=Math.round((T.plan-T.act)*100)/100;
@@ -68,7 +68,7 @@ function grantBudgetTab(g){  /* vzhľad ako Rozpočet podujatia → Granty: tabu
     :`<div class="empty">Rozpočet grantu je prázdny. Pridajte položky podľa žiadosti alebo zmluvy (<button class="addic" data-gbnewline="${gid}|" title="Pridať rozpočtovú položku" aria-label="Pridať rozpočtovú položku">+</button>). Platby potom priradíte k položkám v zozname nižšie.</div>`;
   /* všetky platby grantu: dátum, popis, suma, meno, rozpočtová položka, časť programu */
   const lids=new Set(B.Ln.map(l=>l.id)),isInc=x=>x.type==="prijem";
-  const rows=S.d.ledger.filter(x=>x.grantId===g.id||cofinG(x)===g.id||lids.has(x.lineId))
+  const rows=S.d.ledger.filter(x=>x.grantId===g.id||cofinG(x)===g.id||(lids.has(x.lineId)&&lineOfG(x,g)))
     .sort((a,b)=>{if(!!a.date!==!!b.date)return a.date?-1:1;if(a.date&&b.date&&a.date!==b.date)return a.date.localeCompare(b.date);const oa=typeof a.ord==="number"?a.ord:Infinity,ob=typeof b.ord==="number"?b.ord:Infinity;if(oa!==ob)return oa-ob;return isInc(b)-isInc(a);});
   const lopt=x=>`<option value="">—</option>${cats?B.cats.map(c=>`<optgroup label="${esc(c.name||"Bez kategórie")}">${c.I.map(o=>`<option value="${esc(o.l.id)}" ${x.lineId===o.l.id?"selected":""}>${esc(o.l.name||"Položka")}</option>`).join("")}</optgroup>`).join(""):B.Ln.map(l=>`<option value="${esc(l.id)}" ${x.lineId===l.id?"selected":""}>${esc(l.name||"Položka")}</option>`).join("")}`;
   /* posledný riadok = nová platba: píše sa priamo do tabuľky, uloží sa po opustení riadku alebo Enter (rozpísané sa drží v S.gbdraft, prežije aj obnovenie zo servera) */
