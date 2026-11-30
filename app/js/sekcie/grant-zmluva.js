@@ -1,5 +1,5 @@
 /* ===== Grant – záložka Zmluva (od 2.1.12): dokumenty zmluvy a dodatkov, „Načítať zmluvu“ cez Claude, záväzky a celé znenie po článkoch.
-   Dokumenty sú tie isté ako v záložke Dokumenty v sekcii „Zmluva“ (g.docs s kind „zmluva“). Znenie je v poli grantu contractSecs [{id,t,body}]
+   Súbory zmluvy sú v záložke Dokumenty v sekcii „Zmluva“ (g.docs s kind „zmluva“); od 2.1.15 ich táto záložka už neukazuje – nahrávajú sa pretiahnutím na „Načítať zmluvu“. Znenie je v poli grantu contractSecs [{id,t,body}]
    (len na čítanie – má sa zhodovať s podpísanou zmluvou), záväzky v contractDuties [{id,t,due,when,art,kind,taskId}], zdroj v contractSrc / contractAt.
    Úloha zo záväzku je bežná úloha grantu (kolekcia tasks, grantId) – na starosti ju dostane zodpovedný za grant (g.lead), ak je vyplnený.
    Časť programu – plugin ju vloží do app/index.html na miesto riadku //@subor js/sekcie/grant-zmluva.js. Nie je to samostatný skript. ===== */
@@ -19,20 +19,16 @@ const gzCnt=n=>n===1?"1 otvorený":n>1&&n<5?n+" otvorené":n+" otvorených";
 
 function grantContractTab(g){
   const gid=esc(g.id),ed=accEditRec("grants",g)&&!S.readOnly,DOCS=gzDocs(g),SEC=gzSecs(g),DU=gzDuties(g);
-  const ids=["doc","zav",...SEC.map(x=>"a:"+x.id)];
-  const sel=ids.includes(S._gzsel[g.id])?S._gzsel[g.id]:(DU.length?"zav":"doc");
+  const ids=["zav",...SEC.map(x=>"a:"+x.id)];   /* od 2.1.15 bez položky „Zmluva a dodatky“ – súbory zmluvy sú v záložke Dokumenty */
+  const sel=ids.includes(S._gzsel[g.id])?S._gzsel[g.id]:"zav";
   const open=DU.filter(d=>!gzDone(d)).length;
   const it=(k,ic,t,sm)=>`<button type="button" class="txi${sel===k?" on":""}" data-gzsel="${gid}|${esc(k)}">${gzSvg(ic)}<span class="txt"><b>${esc(t)}</b>${sm?`<small>${sm}</small>`:""}</span></button>`;
-  const list=it("doc",GZ_IC.doc,"Zmluva a dodatky",DOCS.length?DOCS.length+(DOCS.length===1?" dokument":DOCS.length<5?" dokumenty":" dokumentov"):"zatiaľ nenahraté")
-    +it("zav",GZ_IC.duty,"Záväzky",DU.length?(open?gzCnt(open):"všetko splnené"):"zatiaľ nič")
+  const list=it("zav",GZ_IC.duty,"Záväzky",DU.length?(open?gzCnt(open):"všetko splnené"):"zatiaľ nič")
     +(SEC.length?`<div class="gdsep"></div>${SEC.map(x=>it("a:"+x.id,GZ_IC.art,x.t||"Bez názvu","")).join("")}`:"")
     +(ed?`<div class="gdsep"></div>${aiDropBox("zmluva",gid,"Načítať zmluvu","data-gzai")}`:"");
   const head=(t,sub,act)=>`<div class="txhead"><div style="min-width:0;flex:1"><div class="kick">Zmluva / ${esc(g.name||"Grant")}</div><div class="txtitle" style="font-size:28px;font-weight:600;line-height:1.2">${esc(t)}</div>${sub?`<p class="meta" style="margin:8px 0 0;white-space:normal">${sub}</p>`:""}</div>${act?`<div class="row" style="flex:none;gap:4px">${act}</div>`:""}</div>`;
   let main;
-  if(sel==="doc"){
-    main=gdPanel(g,{id:"zmluva",label:"Zmluva a dodatky",fixed:true},DOCS,ed,"Zmluva")
-      +(ed&&!SEC.length&&!DU.length?`<div class="empty" style="margin-top:14px;text-align:left;padding:18px 22px">Nahrajte podpísanú zmluvu (PDF) aj dodatky – ikonou vpravo hore alebo pretiahnutím súboru sem. Potom kliknite vľavo na „Načítať zmluvu“: Claude prepíše jej znenie po článkoch, vypíše, k čomu sme sa zaviazali, a z vybraných záväzkov pripraví úlohy.</div>`:"");
-  }else if(sel==="zav"){
+  if(sel==="zav"){
     const order=GZ_KIND.map(x=>x[0]),L=DU.slice().sort((a,b)=>order.indexOf(gzKind(a.kind)[0])-order.indexOf(gzKind(b.kind)[0])||String(a.due||"9999").localeCompare(String(b.due||"9999")));
     let rows="",last="";
     L.forEach(d=>{const k=gzKind(d.kind),t=gzTask(d),dn=gzDone(d),dk=`${gid}|${esc(d.id)}`;
@@ -43,7 +39,7 @@ function grantContractTab(g){
         +(ed?`<button type="button" class="x" data-gzdel="${dk}" title="Odstrániť záväzok" aria-label="Odstrániť záväzok">×</button>`:"")+`</li>`;});
     main=`<div class="panel txmain ulmain">${head("K čomu sme sa zaviazali",DU.length?"Záväzky zo zmluvy. Úlohy z nich sú aj v záložke Úlohy, v Kalendári a v Prehľade – kliknutím úlohu otvoríte.":"")}`
       +(DU.length||ed?`<ul class="items lk telist gzlist">${rows}${ed?`<li class="teamnew tenew">${gzSvg('<path d="M12 5v14M5 12h14"/>',18)}<input type="text" class="tnin" data-keep data-gzadd="${gid}" placeholder="Nový záväzok…" maxlength="200" autocomplete="off" aria-label="Pridať záväzok"></li>`:""}</ul>`:"")
-      +(!DU.length?`<div class="empty">${ed?"Záväzky sa doplnia po načítaní zmluvy (vľavo „Načítať zmluvu“), alebo ich napíšte sem.":"Zatiaľ žiadne záväzky."}</div>`:"")+`</div>`;
+      +(!DU.length?`<div class="empty">${ed?"Pretiahnite podpísanú zmluvu (PDF) aj dodatky na políčko „Načítať zmluvu“ vľavo – súbory sa uložia do záložky Dokumenty a Claude prepíše znenie po článkoch, vypíše, k čomu sme sa zaviazali, a z vybraných záväzkov pripraví úlohy. Záväzok môžete dopísať aj ručne vyššie."+(DOCS.length?" Zmluvu už máte v Dokumentoch – stačí kliknúť na „Načítať zmluvu“.":""):"Zatiaľ žiadne záväzky."}</div>`:"")+`</div>`;
   }else{
     const x=SEC.find(y=>"a:"+y.id===sel);
     main=`<div class="panel txmain">${head(x.t||"Bez názvu",g.contractSrc?"Znenie zo zmluvy ("+esc(g.contractSrc)+")"+(g.contractAt?" – načítané "+fdate(new Date(g.contractAt).toISOString().slice(0,10)):"")+".":"",`<button type="button" class="tplus" data-gzcopy="${gid}|${esc(x.id)}" title="Kopírovať text" aria-label="Kopírovať text">${TXI.copy}</button>`)}<div class="gzbody">${esc(x.body||"")}</div></div>`;
@@ -118,6 +114,6 @@ function gzReview(gid,j,src,box,close){
     if(useArts)Object.assign(p,{contractSecs:arts.map((a,i)=>({id:"a"+t0+i,t:a.t,body:a.body}))});
     if(add2.length)p.contractDuties=[...gzDuties(get("grants",gid)||g1),...add2];
     p.contractSrc=String(src||"").slice(0,200);p.contractAt=Date.now();
-    close();await upd("grants",gid,p);S._gzsel[gid]=add2.length?"zav":useArts&&p.contractSecs.length?"a:"+p.contractSecs[0].id:"doc";render();
+    close();await upd("grants",gid,p);S._gzsel[gid]=add2.length?"zav":useArts&&p.contractSecs.length?"a:"+p.contractSecs[0].id:"zav";render();
     toast([useArts?"znenie zmluvy":"",add2.length?"záväzky: "+add2.length:"",nt?"úlohy: "+nt:"",Object.keys(p).filter(k=>GZ_F.some(f=>f[0]===k)).length?"údaje grantu":""].filter(Boolean).join(", ").replace(/^./,c=>c.toUpperCase())+" – uložené.",5000);};
 }
